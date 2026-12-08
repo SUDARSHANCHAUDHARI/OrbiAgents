@@ -135,6 +135,9 @@ export class NativeGitRunner implements GitRunner {
       child.stdout.on("data", (chunk: Buffer) => append("stdout", chunk));
       child.stderr.on("data", (chunk: Buffer) => append("stderr", chunk));
       child.once("error", reject);
+      // Most git commands never read stdin and can exit before the write lands, which raises EPIPE
+      // on the pipe. That is not a failure: the exit code is reported by "close" below.
+      child.stdin.on("error", (error: NodeJS.ErrnoException) => { if (error.code !== "EPIPE") reject(error); });
       child.once("close", (code) => bytes > maxOutputBytes
         ? reject(new Error(`Git output exceeded ${maxOutputBytes} bytes`))
         : code === 0 ? resolve(stdout) : reject(new Error(`Git exited with code ${code}: ${stderr.trim()}`)));
