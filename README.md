@@ -8,6 +8,8 @@
 
 OrbiAgents is a visual multi-agent workflow engineering workspace. It combines workflow composition, specialized AI agents, live agent state, session replay, multiple model providers, saved workflows, usage guardrails, and a VS Code extension.
 
+**Project page:** https://orbiagents-ai.sudarshantechlabs.com
+
 [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Current status](#current-status) · [Roadmap](#roadmap)
 
 Release candidate: **v0.2.0**. See the [changelog](CHANGELOG.md) and [acceptance checklist](docs/releases/v0.2.0.md).
