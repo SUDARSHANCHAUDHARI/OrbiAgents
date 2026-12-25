@@ -24,7 +24,9 @@ export class SoundSystem {
 
   // Call on first user interaction to unlock AudioContext on Safari/iOS
   unlock(): void {
-    this.getContext();
+    // A context first created by play() before any gesture starts suspended; resume it here.
+    const ctx = this.getContext();
+    if (ctx?.state === "suspended") void ctx.resume();
   }
 
   play(): void {

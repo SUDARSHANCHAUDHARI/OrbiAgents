@@ -1,10 +1,13 @@
 import type { SpriteData } from "../types";
 
-const zoomCaches = new Map<number, WeakMap<SpriteData, HTMLCanvasElement>>();
+// One cache per zoom, dropped when zoom changes: the web camera zoom is continuous,
+// so keeping every zoom would retain a full canvas set per resize forever.
+let cacheZoom = NaN;
+let cache = new WeakMap<SpriteData, HTMLCanvasElement>();
+const outlines = new WeakMap<SpriteData, SpriteData>();
 
 export function getCachedSprite(sprite: SpriteData, zoom: number): HTMLCanvasElement {
-  let cache = zoomCaches.get(zoom);
-  if (!cache) { cache = new WeakMap(); zoomCaches.set(zoom, cache); }
+  if (zoom !== cacheZoom) { cache = new WeakMap(); cacheZoom = zoom; }
   const hit = cache.get(sprite);
   if (hit) return hit;
 
@@ -28,7 +31,10 @@ export function getCachedSprite(sprite: SpriteData, zoom: number): HTMLCanvasEle
   return cv;
 }
 
+// Memoised so the selected-agent outline is rasterised once, not every frame.
 export function getOutlineSprite(sprite: SpriteData): SpriteData {
+  const hit = outlines.get(sprite);
+  if (hit) return hit;
   const rows = sprite.length;
   const cols = rows > 0 ? sprite[0].length : 0;
   const out: string[][] = Array.from({ length: rows + 2 }, () =>
@@ -47,6 +53,7 @@ export function getOutlineSprite(sprite: SpriteData): SpriteData {
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++)
       if (sprite[r][c]) out[r + 1][c + 1] = "";
+  outlines.set(sprite, out);
   return out;
 }
 
