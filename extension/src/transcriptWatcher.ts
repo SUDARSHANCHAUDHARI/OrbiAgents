@@ -49,8 +49,12 @@ export class TranscriptWatcher {
     this.callbacks.forEach(cb => cb(activity));
   }
 
+  // Transcripts live at <project>/<session>.jsonl; sub-agent turns at
+  // <project>/<session>/subagents/<agent>.jsonl. Hooks key by <session>.
   private sessionIdFromPath(filePath: string): string {
-    return path.basename(path.dirname(filePath));
+    const dir = path.dirname(filePath);
+    if (path.basename(dir) === "subagents") return path.basename(path.dirname(dir));
+    return path.basename(filePath, ".jsonl");
   }
 
   private scheduleIdle(filePath: string) {
@@ -126,11 +130,16 @@ export class TranscriptWatcher {
   }
 
   private async readNewLines(filePath: string): Promise<string[]> {
-    const prevSize = this.fileSizes.get(filePath) ?? 0;
+    const prevSize = this.fileSizes.get(filePath);
     let stat: fs.Stats;
     try {
       stat = await fs.promises.stat(filePath);
     } catch {
+      return [];
+    }
+    // File existed before we started watching (not seeded, no "add"): skip its history.
+    if (prevSize === undefined) {
+      this.fileSizes.set(filePath, stat.size);
       return [];
     }
     if (stat.size <= prevSize) return [];
@@ -138,9 +147,12 @@ export class TranscriptWatcher {
     const fh = await fs.promises.open(filePath, "r");
     try {
       const buf = Buffer.alloc(stat.size - prevSize);
-      await fh.read(buf, 0, buf.length, prevSize);
-      this.fileSizes.set(filePath, stat.size);
-      return buf.toString("utf8").split("\n").filter(l => l.trim().length > 0);
+      const { bytesRead } = await fh.read(buf, 0, buf.length, prevSize);
+      // Consume only complete lines; a half-written last line is re-read next change.
+      const end = buf.lastIndexOf(0x0a, bytesRead - 1) + 1;
+      if (end === 0) return [];
+      this.fileSizes.set(filePath, prevSize + end);
+      return buf.subarray(0, end).toString("utf8").split("\n").filter(l => l.trim().length > 0);
     } finally {
       await fh.close();
     }
@@ -199,22 +211,35 @@ export class TranscriptWatcher {
     });
   }
 
+  // Seeds <project>/*.jsonl and <project>/<session>/subagents/*.jsonl (same depth sessionIdFromPath handles).
   private seedExistingFileSizes() {
     try {
       const entries = fs.readdirSync(this.watchDir, { withFileTypes: true });
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         const dir = path.join(this.watchDir, entry.name);
-        const files = fs.readdirSync(dir).filter(f => f.endsWith(".jsonl"));
-        for (const file of files) {
-          const filePath = path.join(dir, file);
+        const items = fs.readdirSync(dir, { withFileTypes: true });
+        this.seedJsonlFiles(dir, items);
+        for (const item of items) {
+          if (!item.isDirectory()) continue;
+          const subDir = path.join(dir, item.name, "subagents");
           try {
-            const stat = fs.statSync(filePath);
-            this.fileSizes.set(filePath, stat.size);
-          } catch { /* skip unreadable files */ }
+            this.seedJsonlFiles(subDir, fs.readdirSync(subDir, { withFileTypes: true }));
+          } catch { /* session has no sub-agents */ }
         }
       }
     } catch { /* watchDir not accessible */ }
+  }
+
+  private seedJsonlFiles(dir: string, entries: fs.Dirent[]) {
+    for (const entry of entries) {
+      if (!entry.name.endsWith(".jsonl")) continue;
+      const filePath = path.join(dir, entry.name);
+      try {
+        const stat = fs.statSync(filePath);
+        this.fileSizes.set(filePath, stat.size);
+      } catch { /* skip unreadable files */ }
+    }
   }
 
   stop() {

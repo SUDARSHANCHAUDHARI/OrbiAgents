@@ -63,6 +63,10 @@ function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri): stri
     const bare = p.startsWith("/") ? p.slice(1) : p.startsWith("./") ? p.slice(2) : p;
     return `${attr}="${distWebUri}/${bare}"`;
   });
+
+  // Only bundled scripts/styles may load; inline <style> in index.html needs 'unsafe-inline'.
+  const csp = `default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};`;
+  html = html.replace("<head>", `<head>\n  <meta http-equiv="Content-Security-Policy" content="${csp}" />`);
   return html;
 }
 
