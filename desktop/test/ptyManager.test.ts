@@ -60,6 +60,13 @@ test("manager owns a complete PTY lifecycle without exposing arbitrary commands"
   assert.throws(() => manager.write("alpha", "again"), /not running/);
 });
 
+test("manager keeps runtime config directories so agents use the operator's selected profile", async () => {
+  let env: Record<string, string> | undefined;
+  const manager = new PtyManager({ spawn(_command, _args, options) { env = options.env; return new FakeProcess(); } }, new AgentRegistry(), { output() {}, exit() {}, activity() {} }, { PATH: "/bin", CLAUDE_CONFIG_DIR: "/profiles/claude-work", CODEX_HOME: "/profiles/codex-work", ANTHROPIC_API_KEY: "must-not-leak" });
+  await manager.create({ id: "profiled", name: "Profiled", runtimeId: "claude", cwd: "/workspace", cols: 80, rows: 24, isolateWorkspace: false });
+  assert.deepEqual(env, { PATH: "/bin", CLAUDE_CONFIG_DIR: "/profiles/claude-work", CODEX_HOME: "/profiles/codex-work" });
+});
+
 test("manager launches inside an isolated lease and preserves its final workspace state", async () => {
   const process = new FakeProcess();
   let spawnedCwd = "";

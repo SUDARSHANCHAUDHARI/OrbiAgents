@@ -13,6 +13,7 @@ interface TrackedRollout {
 export class CodexRolloutWatcher {
   private readonly files = new Map<string, TrackedRollout>();
   private timer: NodeJS.Timeout | null = null;
+  private scanning: Promise<void> | null = null;
 
   constructor(
     private readonly sessionsRoot: string,
@@ -33,7 +34,13 @@ export class CodexRolloutWatcher {
     this.files.clear();
   }
 
-  async scan(): Promise<void> {
+  // Overlapping scans share one file offset and would re-emit or skip lines; join the in-flight scan instead.
+  scan(): Promise<void> {
+    this.scanning ??= this.scanOnce().finally(() => { this.scanning = null; });
+    return this.scanning;
+  }
+
+  private async scanOnce(): Promise<void> {
     let names: string[];
     try { names = await readdir(this.sessionsRoot, { recursive: true }); } catch { return; }
     await Promise.all(names.filter((name) => name.endsWith(".jsonl")).map((name) => this.read(join(this.sessionsRoot, name))));

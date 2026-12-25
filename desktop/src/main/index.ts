@@ -79,7 +79,7 @@ async function createWindow(): Promise<void> {
   const commandHistory = new CommandHistoryStore(join(userData, "command-history.json"), { isAvailable: () => safeStorage.isEncryptionAvailable(), encrypt: (value) => safeStorage.encryptString(value), decrypt: (value) => safeStorage.decryptString(value) });
   await commandHistory.load();
   const skills = new SkillCatalog([
-    { label: "Codex", path: join(homedir(), ".codex", "skills") },
+    { label: "Codex", path: join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "skills") },
     { label: "Agent", path: join(homedir(), ".agents", "skills") },
     { label: "Orbi", path: join(userData, "skills") },
   ], { trash: (target) => shell.trashItem(target) });
@@ -106,10 +106,12 @@ async function createWindow(): Promise<void> {
   });
   const hookConfig = await windowActivityServer.start();
   activityServer = windowActivityServer;
+  // PTY stop/exit events keep arriving after the window closes; sending to a destroyed window throws.
+  const send = (channel: string, event: unknown) => { if (!window.isDestroyed()) window.webContents.send(channel, event); };
   windowManager = new PtyManager(nodePtyAdapter, registry, {
-    output: (event) => window.webContents.send(IPC_CHANNELS.output, event),
-    exit: (event) => window.webContents.send(IPC_CHANNELS.exit, event),
-    activity: (event) => window.webContents.send(IPC_CHANNELS.activity, event),
+    output: (event) => send(IPC_CHANNELS.output, event),
+    exit: (event) => send(IPC_CHANNELS.exit, event),
+    activity: (event) => send(IPC_CHANNELS.activity, event),
   }, process.env, workspaceManager, hookConfig, runtimeAdapters);
   const rolloutWatcher = new CodexRolloutWatcher(join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"), (cwd, modifiedAt) => windowManager.resolveRunningCodex(cwd, modifiedAt), (agentId, event) => windowManager.ingestCodexRollout(agentId, event));
   rolloutWatcher.start();

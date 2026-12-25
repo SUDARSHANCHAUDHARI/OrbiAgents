@@ -54,9 +54,11 @@ test("revoking and restoring consent discards an in-flight transcript and delete
     const transcripts = path.join(root, "transcripts");
     const service = new LocalTranscriptionService(path.join(root, "model.json"), transcripts, policy, { PATH: root });
     await service.load(); await service.setModel(model); await policy.update({ consent: true, retention: "24-hours" });
-    const rejected = assert.rejects(service.transcribe({ audio: new Uint8Array(200), mimeType: "audio/webm" }), /Local transcription failed/);
+    let settled = false;
+    const rejected = assert.rejects(service.transcribe({ audio: new Uint8Array(200), mimeType: "audio/webm" }), /Local transcription failed/).finally(() => { settled = true; });
     let output = "";
-    for (let attempt = 0; attempt < 200 && !output; attempt += 1) { output = await readFile(marker, "utf8").catch(() => ""); if (!output) await new Promise((resolve) => setTimeout(resolve, 10)); }
+    // Wait for the fixture or for transcription to end, not a wall-clock budget that a busy CI runner can exceed.
+    while (!output && !settled) { output = await readFile(marker, "utf8").catch(() => ""); if (!output) await new Promise((resolve) => setTimeout(resolve, 10)); }
     try {
       assert.ok(output, "transcription reached the controlled in-flight boundary");
       await policy.update({ consent: false, retention: "none" }); await service.clearRetained();

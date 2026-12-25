@@ -324,6 +324,6 @@ const builtinRuntimeProvider: RuntimeAdapterProvider = {
 };
 
 function sanitizedEnvironment(environment: NodeJS.ProcessEnv): Record<string, string> {
-  const allowed = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "COLORTERM", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "SSH_AUTH_SOCK"]);
+  const allowed = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "COLORTERM", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "SSH_AUTH_SOCK", "CLAUDE_CONFIG_DIR", "CODEX_HOME"]);
   return Object.fromEntries(Object.entries(environment).filter((entry): entry is [string, string] => allowed.has(entry[0]) && typeof entry[1] === "string"));
 }
