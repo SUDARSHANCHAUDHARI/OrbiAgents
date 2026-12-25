@@ -22,6 +22,20 @@ test("Codex rollout watcher binds by verified cwd and emits sanitized appended f
   watcher.stop();
 });
 
+test("Codex rollout watcher does not duplicate or skip facts when scans overlap", async () => {
+  const root = await mkdtemp(join(tmpdir(), "orbi-rollout-"));
+  const rollout = join(root, "rollout.jsonl");
+  const received: string[] = [];
+  const watcher = new CodexRolloutWatcher(root, () => "agent-1", (_agentId, event) => received.push(event.summary));
+  await writeFile(rollout, `${JSON.stringify({ type: "session_meta", payload: { session_id: "s3", cwd: "/worktree/agent-1" } })}\n`);
+  await watcher.scan();
+  await appendFile(rollout, `${JSON.stringify({ type: "event_msg", payload: { type: "task_started" } })}\n`);
+  await Promise.all(Array.from({ length: 4 }, () => watcher.scan()));
+  await appendFile(rollout, `${JSON.stringify({ type: "event_msg", payload: { type: "task_started" } })}\n`);
+  await watcher.scan();
+  assert.deepEqual(received, ["Codex task started", "Codex task started"]);
+});
+
 test("Codex rollout watcher does not bind an unresolved workspace", async () => {
   const root = await mkdtemp(join(tmpdir(), "orbi-rollout-"));
   const rollout = join(root, "rollout.jsonl");
