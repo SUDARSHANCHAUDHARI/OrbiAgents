@@ -60,6 +60,10 @@ interface CharPos {
 const CHAR_W = 16;
 const CHAR_H = 26;
 
+// Coworking helpers read `state`; the host sends `agentState`.
+const toCoworking = (list: AgentUpdate[]) =>
+  list.map(a => ({ id: a.id, state: a.agentState, paused: a.paused }));
+
 const STATE_COLORS: Record<string, string> = {
   thinking: "#818CF8",
   coding: "#34D399",
@@ -126,7 +130,7 @@ export default function App() {
     let currentTileMap = buildTileMap(cols, rows);
     rebuildFurniture(buildFurnitureInstances(cols, rows));
 
-    homeTilesRef.current = assignCoworkingTiles(agentsRef.current, cols, rows).tiles;
+    homeTilesRef.current = assignCoworkingTiles(toCoworking(agentsRef.current), cols, rows).tiles;
     const loop = createGameLoop(currentTileMap, homeTilesRef.current, (chars) => {
       latestChars.current = chars.map(c => ({
         ...c,
@@ -147,7 +151,7 @@ export default function App() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
       currentTileMap = buildTileMap(c, r);
-      homeTilesRef.current = assignCoworkingTiles(agentsRef.current, c, r).tiles;
+      homeTilesRef.current = assignCoworkingTiles(toCoworking(agentsRef.current), c, r).tiles;
       rebuildFurniture(buildFurnitureInstances(c, r));
       loop.setTileMap(currentTileMap);
       const ctx = canvas.getContext("2d");
@@ -178,7 +182,7 @@ export default function App() {
   // Feed agents to game loop when state changes
   useEffect(() => {
     const { cols, rows } = gridFromWindow();
-    homeTilesRef.current = assignCoworkingTiles(agents, cols, rows).tiles;
+    homeTilesRef.current = assignCoworkingTiles(toCoworking(agents), cols, rows).tiles;
     const inputs: AgentInput[] = agents.map(a => ({
       id: a.id,
       name: a.name,
@@ -285,7 +289,7 @@ export default function App() {
 
   // Build a lookup from agent id → agent for label rendering
   const agentById = new Map(agents.map(a => [a.id, a]));
-  const zoneActivity = summarizeZoneActivity(agents);
+  const zoneActivity = summarizeZoneActivity(toCoworking(agents));
   const zoneLabels = Object.fromEntries(buildCoworkingZones(20, 15).map(zone => [zone.id, zone.label]));
 
   return (
