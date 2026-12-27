@@ -550,7 +550,13 @@ Contributions are welcome.
 
 The coworking-space presentation and its animated sense of agent activity were inspired in part by **Munder** and by the pixel-art environment work of **LimeZu**. Thank you to their creators for demonstrating how a shared virtual workspace can make collaboration feel understandable and alive.
 
-OrbiAgents' current interface, animations, and visual assets are original implementations. No Munder or LimeZu artwork, source assets, branding, or other third-party files are included in this repository. Their respective projects and assets remain subject to their own license terms.
+The repository also includes third-party work, each under its own license:
+
+- **Desktop app code:** `desktop-munder/` is derived from Munder Difflin by Chaitanya Giri (MIT). See [its license](desktop-munder/baseline/LICENSE).
+- **Office props:** the pixel art in `desktop-munder/art/lpc-office/` is by Eliza Wyatt and Lanea Zimmerman (Sharm), from the [LPC collection](https://github.com/ElizaWy/LPC) (OGA-BY 3.0). See [Credits.txt](desktop-munder/art/lpc-office/Credits.txt).
+- **Fonts:** Inter, JetBrains Mono, Press Start 2P, and Noto Sans are under the SIL Open Font License. The license texts are next to the font files in [`desktop-munder`](desktop-munder/src/renderer/src/assets/fonts/LICENSE.txt) and [`desktop`](desktop/src/renderer/src/assets/fonts/).
+
+No LimeZu artwork is included in this repository.
 
 ## License
 
